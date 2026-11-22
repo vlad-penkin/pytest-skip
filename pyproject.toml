@@ -18,7 +18,7 @@ classifiers = [
 ]
 
 dependencies = [
-    "pytest",
+    "pytest>=7.0",
 ]
 
 [project.urls]
