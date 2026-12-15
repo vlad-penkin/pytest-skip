@@ -178,6 +178,7 @@ Version History
     - Added `--xfail-overrides-skip` option: a test marked by `--xfail-norun-from-file`/`--xfail-norun-test` is
       reported as `XFAIL` without running even when its own, `pytest.param`, class, module or conftest-added skip
       marks are true.
+    - Now requires pytest 9.0 or newer and Python 3.10 or newer (pytest 9 dropped Python 3.9).
 
 - ``v0.3.0`` - 11/1/2026:
     - Added `--xfail-from-file` and `--xfail-test` options to mark tests as expected to fail (xfail) instead of
