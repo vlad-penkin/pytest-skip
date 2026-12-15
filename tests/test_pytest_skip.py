@@ -1,8 +1,9 @@
 import itertools
+from types import SimpleNamespace
 import pytest
 
 from pytest import ExitCode
-from pytest_skip.plugin import Matcher
+from pytest_skip.plugin import Matcher, SelectXdistPlugin
 from .conftest import SELECT_OPT, DESELECT_OPT, SKIP_OPT, XFAIL_OPT
 
 XFAIL_NORUN_OPT = "--xfail-norun-from-file"
@@ -457,6 +458,69 @@ def test_fail_on_missing(is_xdist_installed, testdir, option, has_missing_tests,
             fr"Missing test names to {option}:",
             # "  - test_a[2-1]",
         ])
+
+
+@pytest.mark.parametrize("use_xdist", (False, True))
+@pytest.mark.parametrize(("no_warn", "fail_on_missing"), [(False, False), (True, False),
+                                                          (True, True)])
+@pytest.mark.parametrize("option", ("select", "deselect", "skip", "xfail", "xfail-norun"))
+def test_no_warn_on_missing(  # pylint: disable=R0913, disable=R0917
+        is_xdist_installed, testdir, option, no_warn, fail_on_missing, use_xdist):
+    if use_xdist and not is_xdist_installed:
+        pytest.skip("xdist is not installed")
+
+    testdir.makefile(".py", TEST_CONTENT)
+
+    # All options but select list the failing tests, so the run is green apart from the missing one.
+    existing_tests = (TEST_CONTENT_PASSING_COMBINATIONS
+                      if option == "select" else TEST_CONTENT_FAILING_COMBINATIONS)
+    selectfile = testdir.makefile(".txt", *existing_tests, "test_a[3-1]")
+    args = ["-v", "-Walways", f"--{option}-from-file", selectfile]
+    if no_warn:
+        args.append("--select-no-warn-on-missing")
+    if fail_on_missing:
+        args.append("--select-fail-on-missing")
+    if use_xdist:
+        args.extend(["-n", "1"])
+    result = testdir.runpytest(*args)
+
+    message = fr".*Not all tests to {option} exist.*"
+    if fail_on_missing:
+        # --select-fail-on-missing wins over --select-no-warn-on-missing.
+        assert result.ret == ExitCode.USAGE_ERROR
+        result.stderr.re_match_lines([message])
+    else:
+        assert result.ret == ExitCode.OK
+        if no_warn:
+            result.stdout.no_re_match_line(message)
+            result.stderr.no_re_match_line(message)
+        else:
+            result.stdout.re_match_lines([message, r"\s+- test_a\[3-1\]"])
+
+
+def test_xdist_worker_without_seen_test_names(testdir):
+    # A worker that ends before the plugin's collection hook runs reports no seen test names.
+    config = testdir.parseconfigure("--select-test", "test_a")
+    plugin = SelectXdistPlugin()
+    plugin.pytest_testnodedown(SimpleNamespace(workeroutput={}, config=config), None)
+    assert plugin.select_config.select.seen_test_names == set()
+
+
+@pytest.mark.parametrize(("no_warn", "fail_on_missing"), [(True, False), (True, True)])
+def test_report_header_no_warn_on_missing(testdir, no_warn, fail_on_missing):
+    testdir.makefile(".py", TEST_CONTENT)
+    args = ["-v", "--select-test", "test_a[1-1]"]
+    if no_warn:
+        args.append("--select-no-warn-on-missing")
+    if fail_on_missing:
+        args.append("--select-fail-on-missing")
+    result = testdir.runpytest(*args)
+
+    if fail_on_missing:
+        result.stdout.re_match_lines([r"select: failing on missing selection items$"])
+        result.stdout.no_re_match_line(r"select: not warning on missing selection items")
+    else:
+        result.stdout.re_match_lines([r"select: not warning on missing selection items$"])
 
 
 @pytest.mark.parametrize(("fail_on_missing", "deselect"), [(True, False), (True, True),

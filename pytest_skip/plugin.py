@@ -404,6 +404,8 @@ def pytest_report_header(config) -> List[str]:  # pylint:disable = R1710
             hdr.append(f"select: {action} tests {value}")
     if config.getoption("selectfailonmissing"):
         hdr.append("select: failing on missing selection items")
+    elif config.getoption("selectnowarnonmissing"):
+        hdr.append("select: not warning on missing selection items")
     if config.getoption("xfailstrict"):
         hdr.append("select: enforcing strict xfail (XPASS fails the run)")
     if config.getoption("xfailoverridesskip"):
