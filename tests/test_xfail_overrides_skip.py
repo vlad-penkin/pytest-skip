@@ -1,9 +1,7 @@
 import pytest
 
 from pytest import ExitCode
-from .conftest import DESELECT_OPT, SKIP_OPT, XFAIL_OPT
-
-XFAIL_NORUN_OPT = "--xfail-norun-from-file"
+from .conftest import DESELECT_OPT, SKIP_OPT, XFAIL_OPT, XFAIL_NORUN_OPT
 
 TEST_CONTENT_SKIP_MARKS = """
     import pathlib
@@ -94,6 +92,18 @@ def test_xfail_overrides_skip_yields_to_runxfail(testdir):
     assert result.ret == ExitCode.OK
     result.assert_outcomes(skipped=5)
     assert not testdir.tmpdir.join("body_ran").exists()
+
+
+def test_xfail_overrides_skip_without_skipping_plugin(testdir):
+    # With -p no:skipping no mark applies and nothing reports pytest.xfail() as XFAIL, so the
+    # override is off and listed tests run as they do without the flag.
+    testdir.makepyfile(test_marks=TEST_CONTENT_SKIP_MARKS)
+    result = testdir.runpytest("-v", "-p", "no:skipping", "--xfail-overrides-skip", XFAIL_NORUN_OPT,
+                               testdir.makefile(".txt", "test_marks.py::test_skipif"))
+
+    assert result.ret == ExitCode.OK
+    result.assert_outcomes(passed=5)
+    assert testdir.tmpdir.join("body_ran").exists()
 
 
 @pytest.mark.parametrize("colliding_option", (SKIP_OPT, DESELECT_OPT))
