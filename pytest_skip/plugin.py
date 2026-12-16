@@ -194,8 +194,11 @@ class SelectConfig:
     xfail: Optional[Matcher]
     xfail_norun: Optional[Matcher]
     fail_on_missing: bool
+    no_warn_on_missing: bool
 
     def check_missing_tests(self):
+        if self.no_warn_on_missing and not self.fail_on_missing:
+            return
         for n, m in self.get_matchers().items():
             if (missing := set(m.test_names.keys()) - m.seen_test_names):
                 # If any items remain in `test_names` those tests either don't exist or
@@ -211,6 +214,7 @@ class SelectConfig:
     @classmethod
     def from_config(cls, config: pytest.Config) -> Optional["SelectConfig"]:
         fail_on_missing = config.getoption("selectfailonmissing")
+        no_warn_on_missing = config.getoption("selectnowarnonmissing")
         matchers: Dict[SelectOption, Optional[Matcher]] = {o: None for o in SelectOption}
         for option in SelectOption:
             for opt in option.value:
@@ -224,7 +228,8 @@ class SelectConfig:
                         add_fn(v)
         return SelectConfig(  # pylint: disable=E1120
             *tuple(matchers.values()),  # type: ignore[call-arg,arg-type]
-            fail_on_missing) if any(matchers.values()) else None
+            fail_on_missing,
+            no_warn_on_missing) if any(matchers.values()) else None
 
     def get_matchers(self) -> Dict[str, Optional[Matcher]]:
         return {
@@ -330,6 +335,13 @@ def pytest_addoption(parser: pytest.Parser):
         help="Fail instead of warn when not all (de-)selected tests could be found.",
     )
     select_group.addoption(
+        "--select-no-warn-on-missing",
+        action="store_true",
+        dest="selectnowarnonmissing",
+        default=False,
+        help="Do not warn when not all (de-)selected tests could be found.",
+    )
+    select_group.addoption(
         "--xfail-strict",
         action="store_true",
         dest="xfailstrict",
@@ -392,6 +404,8 @@ def pytest_report_header(config) -> List[str]:  # pylint:disable = R1710
             hdr.append(f"select: {action} tests {value}")
     if config.getoption("selectfailonmissing"):
         hdr.append("select: failing on missing selection items")
+    elif config.getoption("selectnowarnonmissing"):
+        hdr.append("select: not warning on missing selection items")
     if config.getoption("xfailstrict"):
         hdr.append("select: enforcing strict xfail (XPASS fails the run)")
     if config.getoption("xfailoverridesskip"):
@@ -519,9 +533,14 @@ class SelectPlugin:
         # setup hook. This plugin registers later, so this hook runs first and reports the
         # test XFAIL before any skip mark is checked. Marks are read here, not at collection, to
         # include skip marks a conftest adds after this plugin's collection hook. A test with no
-        # skip mark is left to pytest, so its outcomes stay as without the flag.
-        if (item.stash.get(XFAIL_NORUN_OVERRIDES_SKIP, False) and not item.config.option.runxfail
-                and any(mark.name in ("skip", "skipif") for mark in item.iter_markers())):
+        # skip mark is left to pytest, so its outcomes stay as without the flag. Without pytest's
+        # skipping plugin (-p no:skipping) nothing reports pytest.xfail() as XFAIL, so the test
+        # runs as it does without the flag.
+        config = item.config
+        if not (item.stash.get(XFAIL_NORUN_OVERRIDES_SKIP, False)
+                and config.pluginmanager.has_plugin("skipping") and not config.option.runxfail):
+            return
+        if any(mark.name in ("skip", "skipif") for mark in item.iter_markers()):
             pytest.xfail("[NOTRUN] Xfailed by pytest-skip")
 
     def pytest_sessionfinish(self, session, exitstatus):  # pylint: disable=W0613
@@ -541,7 +560,7 @@ class SelectXdistPlugin(SelectPlugin):
         if select_config is None:
             return
         for n, m in select_config.get_matchers().items():
-            m.seen_test_names.update(worker_output[f"{n}_seen_test_names"])
+            m.seen_test_names.update(worker_output.get(f"{n}_seen_test_names", []))
 
     def pytest_sessionfinish(self, session, exitstatus):  # pylint: disable=W0613
         if (workeroutput := getattr(session.config, "workeroutput", None)) is None:

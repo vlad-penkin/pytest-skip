@@ -33,6 +33,7 @@ This plugin adds new command line options to pytest:
 - ``--xfail-test``
 - ``--xfail-norun-test``
 - ``--select-fail-on-missing``
+- ``--select-no-warn-on-missing``
 - ``--xfail-strict``
 - ``--xfail-overrides-skip``
 - ``--num-shards``, ``--shard-id`` and ``--sharding-mode``
@@ -44,9 +45,10 @@ containing one test name per line. Text file may contain blank and comment lines
 The next five expect one or multiple, semicolon-separated, test names to be selected, deselected, skipped, marked
 xfail or marked xfail without running.
 
-The next one changes the behaviour in case (de-)selected, skipped or xfailed test names are missing from the to-be executed tests.
+The next two change the behaviour in case (de-)selected, skipped or xfailed test names are missing from the to-be executed tests.
 By default a warning is emitted and the remaining selected tests are executed as normal.
 By using the ``--select-fail-on-missing`` flag this behaviour can be changed to instead abort execution in that case.
+The ``--select-no-warn-on-missing`` flag silences the warning instead; ``--select-fail-on-missing`` takes precedence over it.
 
 ``--skip-from-file``/``--skip-test`` and ``--xfail-from-file``/``--xfail-test`` differ in an important way: a skipped
 test's body never runs, while an xfailed test's body does run and is simply expected to fail. If an xfailed test
@@ -92,11 +94,11 @@ Precedence for xfail-norun:
   checks skip marks before xfail marks, so the test is reported ``SKIPPED``. With ``--xfail-overrides-skip``, a test
   marked by xfail-norun is reported ``XFAIL`` without running instead. The flag does not change
   ``--xfail-from-file``/``--xfail-test`` entries, whose body would have to run, nor ``--runxfail``, under which skip
-  marks apply again. Skip marks are not evaluated with the flag, so a ``skipif`` whose condition raises gives
-  ``XFAIL``, not ``ERROR``. Tests with no skip mark are not affected by the flag. Skips raised while the module
-  is collected (module-level ``pytest.skip``, ``pytest.importorskip``) are not affected: the test is never
-  collected. A skip raised by a ``tryfirst`` ``pytest_runtest_setup`` hook in a subdirectory
-  conftest can still win.
+  marks apply again, and is off with ``-p no:skipping``, where tests run as without the flag. Skip marks are not
+  evaluated with the flag, so a ``skipif`` whose condition raises gives ``XFAIL``, not ``ERROR``. Tests with no skip
+  mark are not affected by the flag. Skips raised while the module is collected (module-level ``pytest.skip``,
+  ``pytest.importorskip``) are not affected: the test is never collected. A skip raised by a ``tryfirst``
+  ``pytest_runtest_setup`` hook in a subdirectory conftest can still win.
 
 The sharding parameters allow users to split the test sets into even portions across multiple shards for parallel execution.
 The tests that are filtered out for a shard will be deselected.
@@ -179,6 +181,9 @@ Version History
       reported as `XFAIL` without running even when its own, `pytest.param`, class, module or conftest-added skip
       marks are true.
     - Now requires pytest 9.0 or newer and Python 3.10 or newer (pytest 9 dropped Python 3.9).
+    - Added `--select-no-warn-on-missing` option to silence the warning about missing (de-)selected, skipped or
+      xfailed test names. `--select-fail-on-missing` takes precedence over it.
+    - Fixed a `KeyError` in the xdist controller when a worker reports no seen test names.
 
 - ``v0.3.0`` - 11/1/2026:
     - Added `--xfail-from-file` and `--xfail-test` options to mark tests as expected to fail (xfail) instead of
