@@ -6,7 +6,7 @@ authors = [
     { name = "Vlad Penkin", email="vlad.penkin@gmail.com" },
 ]
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 keywords = ["pytest", "test", "plugin"]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -18,7 +18,7 @@ classifiers = [
 ]
 
 dependencies = [
-    "pytest",
+    "pytest>=9.0",
 ]
 
 [project.urls]
