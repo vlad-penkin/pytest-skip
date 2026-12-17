@@ -92,11 +92,11 @@ Precedence for xfail-norun:
   checks skip marks before xfail marks, so the test is reported ``SKIPPED``. With ``--xfail-overrides-skip``, a test
   marked by xfail-norun is reported ``XFAIL`` without running instead. The flag does not change
   ``--xfail-from-file``/``--xfail-test`` entries, whose body would have to run, nor ``--runxfail``, under which skip
-  marks apply again. Skip marks are not evaluated with the flag, so a ``skipif`` whose condition raises gives
-  ``XFAIL``, not ``ERROR``. Tests with no skip mark are not affected by the flag. Skips raised while the module
-  is collected (module-level ``pytest.skip``, ``pytest.importorskip``) are not affected: the test is never
-  collected. A skip raised by a ``tryfirst`` ``pytest_runtest_setup`` hook in a subdirectory
-  conftest can still win.
+  marks apply again, and is off with ``-p no:skipping``, where tests run as without the flag. Skip marks are not
+  evaluated with the flag, so a ``skipif`` whose condition raises gives ``XFAIL``, not ``ERROR``. Tests with no skip
+  mark are not affected by the flag. Skips raised while the module is collected (module-level ``pytest.skip``,
+  ``pytest.importorskip``) are not affected: the test is never collected. A skip raised by a ``tryfirst``
+  ``pytest_runtest_setup`` hook in a subdirectory conftest can still win.
 
 The sharding parameters allow users to split the test sets into even portions across multiple shards for parallel execution.
 The tests that are filtered out for a shard will be deselected.

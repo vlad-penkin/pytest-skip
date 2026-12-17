@@ -519,9 +519,14 @@ class SelectPlugin:
         # setup hook. This plugin registers later, so this hook runs first and reports the
         # test XFAIL before any skip mark is checked. Marks are read here, not at collection, to
         # include skip marks a conftest adds after this plugin's collection hook. A test with no
-        # skip mark is left to pytest, so its outcomes stay as without the flag.
-        if (item.stash.get(XFAIL_NORUN_OVERRIDES_SKIP, False) and not item.config.option.runxfail
-                and any(mark.name in ("skip", "skipif") for mark in item.iter_markers())):
+        # skip mark is left to pytest, so its outcomes stay as without the flag. Without pytest's
+        # skipping plugin (-p no:skipping) nothing reports pytest.xfail() as XFAIL, so the test
+        # runs as it does without the flag.
+        config = item.config
+        if not (item.stash.get(XFAIL_NORUN_OVERRIDES_SKIP, False)
+                and config.pluginmanager.has_plugin("skipping") and not config.option.runxfail):
+            return
+        if any(mark.name in ("skip", "skipif") for mark in item.iter_markers()):
             pytest.xfail("[NOTRUN] Xfailed by pytest-skip")
 
     def pytest_sessionfinish(self, session, exitstatus):  # pylint: disable=W0613

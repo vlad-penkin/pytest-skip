@@ -3,9 +3,7 @@ import pytest
 
 from pytest import ExitCode
 from pytest_skip.plugin import Matcher
-from .conftest import SELECT_OPT, DESELECT_OPT, SKIP_OPT, XFAIL_OPT
-
-XFAIL_NORUN_OPT = "--xfail-norun-from-file"
+from .conftest import SELECT_OPT, DESELECT_OPT, SKIP_OPT, XFAIL_OPT, XFAIL_NORUN_OPT
 
 # FIXME: this needs a refactoring where we make each test a structure
 # what contains the failing/passing combinations as a field
