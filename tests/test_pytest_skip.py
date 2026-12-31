@@ -823,7 +823,9 @@ def test_select_deselect_skip(testdir, select, deselect, skip, use_sharding):
     select.difference_update(skip)
 
     result = testdir.runpytest(*args)
-    assert result.ret == ExitCode.OK if select else ExitCode.NO_TESTS_COLLECTED
+    # Skipped tests still count as collected even when none pass.
+    expected_exit = ExitCode.OK if select or skip else ExitCode.NO_TESTS_COLLECTED
+    assert result.ret == expected_exit
     result.assert_outcomes(passed=len(select), deselected=len(deselect), skipped=len(skip))
 
 
